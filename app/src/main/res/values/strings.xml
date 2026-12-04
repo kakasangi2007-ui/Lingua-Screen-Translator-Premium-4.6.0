@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Lingua Premium</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_languages">Languages</string>
+    <string name="nav_history">History</string>
+    <string name="nav_settings">Settings</string>
+    <string name="status_ready">Ready to translate</string>
+    <string name="status_start_capture">Start screen capture to begin</string>
+</resources>

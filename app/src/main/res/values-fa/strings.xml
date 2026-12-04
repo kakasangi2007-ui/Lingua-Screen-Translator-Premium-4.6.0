@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Lingua Premium | مترجم صفحه</string>
+    <string name="nav_home">خانه</string>
+    <string name="nav_languages">زبان‌ها</string>
+    <string name="nav_history">تاریخچه</string>
+    <string name="nav_settings">تنظیمات</string>
+    <string name="status_ready">آماده ترجمه</string>
+    <string name="status_start_capture">برای شروع، ضبط صفحه را فعال کنید</string>
+</resources>
