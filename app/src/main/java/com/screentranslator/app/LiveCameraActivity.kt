@@ -45,6 +45,7 @@ import com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** Live, on-device camera OCR + translation. Frames are processed with KEEP_ONLY_LATEST. */
+@OptIn(ExperimentalGetImage::class)
 class LiveCameraActivity : ComponentActivity() {
     private var cameraProvider: ProcessCameraProvider? = null
     private var analysisExecutor: ExecutorService? = null
@@ -121,7 +122,6 @@ class LiveCameraActivity : ComponentActivity() {
         else -> TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
     }
 
-    @ExperimentalGetImage
     private fun bindCamera(
         previewView: PreviewView,
         source: String,
