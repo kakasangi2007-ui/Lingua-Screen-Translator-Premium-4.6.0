@@ -1194,7 +1194,7 @@ class ScreenTranslationService : Service() {
                         clipboard.setPrimaryClip(android.content.ClipData.newPlainText("translation", translated))
                         true
                     }
-                    val proposedX = (sourceLeft * sx).toInt().coerceIn(0, (metrics.widthPixels - width).coerceAtLeast(0))
+                    var proposedX = (sourceLeft * sx).toInt().coerceIn(0, (metrics.widthPixels - width).coerceAtLeast(0))
                     var proposedY = (sourceTop * sy).toInt().coerceIn(0, (metrics.heightPixels - height).coerceAtLeast(0))
                     var candidateRect = Rect(proposedX, proposedY, proposedX + width, proposedY + height)
                     val maxY = (metrics.heightPixels - height).coerceAtLeast(0)
