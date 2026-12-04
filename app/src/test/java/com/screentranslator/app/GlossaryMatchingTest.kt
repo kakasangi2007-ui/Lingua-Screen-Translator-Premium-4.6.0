@@ -33,7 +33,10 @@ class GlossaryPhraseMatchingTest {
     }
 
     @Test fun supportsUnicodeWordBoundaries() {
-        val matches = GlossaryMatcher.findMatches("سلام دنیا سلامی", listOf("سلام" to "hello"))
+        // Both occurrences are standalone Persian words. The Persian comma is
+        // a valid non-word boundary; the suffix in "سلامی" is not.
+        val matches = GlossaryMatcher.findMatches("سلام دنیا، سلام", listOf("سلام" to "hello"))
         assertEquals(2, matches.size)
+        assertEquals(listOf(0, 11), matches.map { it.start })
     }
 }
