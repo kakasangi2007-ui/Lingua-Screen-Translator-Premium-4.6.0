@@ -13,6 +13,9 @@ import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.Executors
 
+/** OCR line plus coordinates in the bitmap submitted to the OCR engine. */
+data class OcrOverlayLine(val text: String, val bounds: Rect)
+
 /** On-device OCR fallback for additional scripts. Models are downloaded to app-private storage. */
 object TesseractOcrEngine {
     private val worker = Executors.newSingleThreadExecutor()
@@ -129,7 +132,7 @@ object TesseractOcrEngine {
                         throw IllegalStateException("Could not initialize $code OCR model")
                     }
                     loadedLanguage = code
-                    api?.setPageSegMode(TessBaseAPI.PSM_AUTO)
+                    api?.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO)
                 }
                 val active = api ?: throw IllegalStateException("OCR engine is not initialized")
                 active.setImage(bitmap)
@@ -156,7 +159,7 @@ object TesseractOcrEngine {
                         throw IllegalStateException("Could not initialize $code OCR model")
                     }
                     loadedLanguage = code
-                    api?.setPageSegMode(TessBaseAPI.PSM_AUTO)
+                    api?.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO)
                 }
                 val active = api ?: throw IllegalStateException("OCR engine is not initialized")
                 active.setImage(bitmap)
