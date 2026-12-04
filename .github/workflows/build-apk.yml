@@ -1,4 +1,3 @@
-
 name: Build and verify Android packages
 
 on:
@@ -13,6 +12,7 @@ permissions:
 
 jobs:
   build:
+    name: Build Android APKs
     runs-on: ubuntu-latest
 
     steps:
@@ -37,54 +37,93 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Grant execute permission
-        run: chmod +x gradlew
+        run: chmod +x ./gradlew
 
+      # GitHub does not expose the secrets context in an `if` expression.
+      # Read the secret through env, validate it in the shell, and expose
+      # only a non-sensitive boolean output to later step conditions.
       - name: Prepare optional release keystore
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        id: signing
+        shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/lingua-release.keystore"
-          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/lingua-release.keystore" >> "$GITHUB_ENV"
+          set -euo pipefail
 
-      - name: Run checks and build Debug + Release APKs (retry)
+          if [[ -z "${ANDROID_KEYSTORE_BASE64:-}" ]]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "No release keystore configured; the release APK will be unsigned."
+            exit 0
+          fi
+
+          if [[ -z "${ANDROID_KEYSTORE_PASSWORD:-}" || -z "${ANDROID_KEY_ALIAS:-}" || -z "${ANDROID_KEY_PASSWORD:-}" ]]; then
+            echo "::error::Keystore was provided, but one or more signing secrets are missing."
+            exit 1
+          fi
+
+          KEYSTORE_PATH="$RUNNER_TEMP/lingua-release.keystore"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+
+          echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+          echo "Release signing configuration is ready."
+
+      - name: Run unit tests, lint, and build APKs (retry)
+        shell: bash
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        shell: bash
         run: |
-          set +e
+          set -uo pipefail
+          status=1
+
           for attempt in 1 2 3; do
             echo "Build attempt ${attempt}/3"
-            ./gradlew --no-daemon --max-workers=2 testDebugUnitTest lintDebug assembleDebug assembleRelease
-            status=$?
-            if [ "$status" -eq 0 ]; then
-              exit 0
+            if ./gradlew --no-daemon --stacktrace --max-workers=2 \
+              testDebugUnitTest lintDebug assembleDebug assembleRelease; then
+              status=0
+              break
+            else
+              status=$?
             fi
-            if [ "$attempt" -lt 3 ]; then
+
+            if [[ "$attempt" -lt 3 ]]; then
               sleep $((30 * attempt))
             fi
           done
+
           exit "$status"
-          
+
       - name: Verify APK outputs
         shell: bash
         run: |
           set -euo pipefail
+
           DEBUG_APK="app/build/outputs/apk/debug/app-debug.apk"
+          RELEASE_APK="app/build/outputs/apk/release/app-release-unsigned.apk"
+
           test -s "$DEBUG_APK"
-          RELEASE_APK="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -type f -size +0c -print -quit)"
+          if [[ ! -s "$RELEASE_APK" ]]; then
+            RELEASE_APK="$(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' -size +0c -print -quit)"
+          fi
           test -n "$RELEASE_APK"
+          test -s "$RELEASE_APK"
+
           echo "Debug APK:"
           ls -lh "$DEBUG_APK"
           echo "Release APK:"
           ls -lh "$RELEASE_APK"
-          if [ -n "${ANDROID_KEYSTORE_PATH:-}" ]; then
+
+          if [[ "${{ steps.signing.outputs.enabled }}" == "true" ]]; then
             jarsigner -verify "$RELEASE_APK" >/dev/null
             echo "Release signature verification passed."
           else
-            echo "No release keystore configured; release APK is unsigned."
+            echo "Release APK is unsigned because no keystore was configured."
           fi
 
       - name: Upload Debug APK
@@ -95,7 +134,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Upload Release APK (signed when secrets are configured)
+      - name: Upload Release APK
         uses: actions/upload-artifact@v4
         with:
           name: Lingua-Premium-4.6.0-Release-APK
